@@ -90,14 +90,16 @@ The model fills these in, but it helps to know the shapes:
 
 ## Optional inputs
 
-The model can pass these for finer control; they are sent to Tabstack only when present:
+The model can pass these for finer control. They are sent to Tabstack only when present, except
+`research_question.mode`, which is always sent and defaults to `"fast"`:
 
 - `extract_structured_data`, `extract_page_content`, `generate_structured_data`:
   - `effort`: `"min"` | `"standard"` | `"max"`. Use `"max"` for JS-heavy pages (full server-side
     browser rendering).
   - `nocache`: bypass the cache.
   - `country`: ISO 3166-1 alpha-2 code (for example `"US"`) for geotargeted fetches.
-- `research_question`: `mode` (`"fast"` | `"balanced"`), `nocache`.
+- `research_question`: `mode` (`"fast"` | `"balanced"`, default `"fast"`; `"balanced"` requires a
+  Team or Pro plan), `nocache`.
 
 ## Configuration
 
