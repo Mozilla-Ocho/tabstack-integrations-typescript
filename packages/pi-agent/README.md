@@ -7,8 +7,9 @@ trained on. Private by default. Built by Mozilla.
 
 ## Why Tabstack
 
-Wiring web access into an agent usually means hand-rolled fetches, HTML parsing, and prompt
-gymnastics to coax structured data out of messy text. Tabstack replaces that with a hosted API:
+Search tools hand your model a list of links. The model still has to pick sources, fetch pages, parse
+HTML, reconcile what it read, and cite it. Tabstack runs that work inside the call and returns the
+result:
 
 - **Cited research.** One call searches live sources and returns a synthesised answer with its
   citations.
@@ -22,20 +23,31 @@ gymnastics to coax structured data out of messy text. Tabstack replaces that wit
 ## Install
 
 ```bash
-npm install @tabstack/pi-agent @earendil-works/pi-coding-agent typebox zod
+pi install npm:@tabstack/pi-agent
 ```
 
-`@earendil-works/pi-coding-agent` (v0.82 or later), `typebox` (v1), and `zod` (v4) are peer
-dependencies. Set your API key (get one at [console.tabstack.ai](https://console.tabstack.ai)):
+Set your API key (get one at [console.tabstack.ai](https://console.tabstack.ai)):
 
 ```bash
 export TABSTACK_API_KEY="your-key-here"
 ```
 
-## Quickstart
+That's it: Pi loads the extension and registers all five Tabstack tools. To try it for one session
+without adding it to your settings, run `pi -e npm:@tabstack/pi-agent`. Add `--local` (`-l`) to
+`pi install` to record it in the project's `.pi/settings.json` instead of your personal settings.
 
-A Pi extension is a `.ts` file with a default export that Pi calls with its extension API. Re-export
-this package's default extension and Pi registers all five Tabstack tools:
+The tools resolve `TABSTACK_API_KEY` lazily on first call, so loading the extension never requires a
+key to be set.
+
+Requires Pi v0.82 or later, with typebox v1. Pi supplies `@earendil-works/pi-coding-agent` and
+`typebox` to extensions at runtime, so the package declares them as peers and does not install them.
+
+## Use it from your own extension file
+
+To pin the version in your own code or customize the tools, install it as a dependency
+(`npm install @tabstack/pi-agent`) and use it from a Pi extension file. A Pi extension is a `.ts`
+file with a default export that Pi calls with its extension API. Re-export this package's default
+extension and Pi registers all five Tabstack tools:
 
 ```ts
 // tabstack.ts
@@ -52,9 +64,6 @@ Pi also auto-discovers extensions dropped into either of these locations, no `-e
 
 - `~/.pi/agent/extensions/*.ts` (global, applies to every project)
 - `.pi/extensions/*.ts` (project-local, checked into the repo)
-
-The tools resolve `TABSTACK_API_KEY` lazily on first call, so loading the extension never requires a
-key to be set.
 
 ## The tools
 
@@ -138,7 +147,7 @@ a tool result rather than aborting the session.
   call (for example a long `research_question` or `automate_browser_task`) aborts the request and stops
   billing, not just the agent loop.
 - **Requires Zod 4.** The adapter uses Zod 4's native `z.toJSONSchema` to derive each tool's Typebox
-  parameters.
+  parameters. Zod is a regular dependency, so `pi install` brings it along.
 
 ## Links
 
