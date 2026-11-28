@@ -3,9 +3,10 @@
 // published, so a bare import there breaks the adapter's types for every consumer.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const CORE = "@tabstack/integrations-core";
-const root = new URL("../packages/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../packages/", import.meta.url));
 const offenders = [];
 let checked = 0;
 
