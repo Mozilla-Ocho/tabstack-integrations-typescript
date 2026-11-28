@@ -117,6 +117,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Fail before publishing if any adapter's emitted types still import the
+      # private core package (unresolvable for consumers).
+      - name: Check declarations
+        run: pnpm check:dts
+
       # The artifact assertion, run where it cannot be skipped. Packs each target
       # exactly as publish would, reads the manifest back out of the tarball and
       # asserts every path it advertises through main/module/types/exports is

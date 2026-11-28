@@ -1,8 +1,9 @@
 # @tabstack/langchain
 
-Give your [LangChain.js](https://js.langchain.com) agents reliable web access. Schema-enforced
-extraction, multi-source research, AI transformation, and browser automation, all as native
-LangChain tools backed by the official [Tabstack SDK](https://www.npmjs.com/package/@tabstack/sdk).
+Give your [LangChain.js](https://js.langchain.com) agents the web without giving up your privacy.
+Cited research, clean page content, JSON that matches your schema, and browser tasks, all as native LangChain tools,
+backed by the official [Tabstack SDK](https://www.npmjs.com/package/@tabstack/sdk). Never trained
+on. Private by default. Built by Mozilla.
 
 ## Why Tabstack
 
@@ -12,12 +13,16 @@ behaviour that drifts across LangChain releases.
 
 Tabstack replaces them with a hosted API:
 
+- **Cited research.** One call searches live sources and returns a synthesised answer with its
+  citations.
 - **Schema-enforced output.** You define the shape, you get that shape back. No prompt-engineering
   the JSON out of raw text.
+- **Browser tasks.** Natural-language, multi-step web tasks that navigate, fill forms, and pull
+  results across pages.
 - **No browser to run.** JS-heavy pages render server-side. No Playwright, no binaries, no async
   headaches.
 - **Version-independent.** It is an SDK call, not a loader coupled to your LangChain version.
-- **One key for everything:** extraction, research, generation, and automation.
+- **One key for everything:** research, extraction, generation, and automation.
 
 ## Install
 
@@ -159,14 +164,16 @@ const result = await automateBrowserTaskTool.invoke({
 ## Optional inputs
 
 Pass these alongside the required inputs for finer control. They are sent only when provided, so
-omitting them keeps Tabstack's defaults.
+omitting them keeps Tabstack's defaults. The exception is `research_question.mode`, which is always
+sent and defaults to `"fast"`.
 
 - `extract_structured_data`, `extract_page_content`, `generate_structured_data`:
   - `effort`: `"min"` | `"standard"` | `"max"`. Use `"max"` for JS-heavy pages (full server-side
     browser rendering, the `PlaywrightURLLoader` replacement).
   - `nocache`: `true` to bypass the cache.
   - `country`: ISO 3166-1 alpha-2 code (for example `"US"`) for geotargeted fetches.
-- `research_question`: `mode` (`"fast"` | `"balanced"`), `nocache`.
+- `research_question`: `mode` (`"fast"` | `"balanced"`, default `"fast"`; `"balanced"` requires a
+  Team or Pro plan), `nocache`.
 - `automate_browser_task`: `data` (context for form filling), `country`, `max_iterations`,
   `max_validation_attempts`.
 

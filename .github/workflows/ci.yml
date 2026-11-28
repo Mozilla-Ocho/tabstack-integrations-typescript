@@ -28,6 +28,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Published adapters bundle the private core package, so their emitted
+      # types must not import it. Fails if any dist .d.ts/.d.cts still does.
+      - name: Check declarations
+        run: pnpm check:dts
+
       - name: Typecheck
         run: pnpm typecheck
 
