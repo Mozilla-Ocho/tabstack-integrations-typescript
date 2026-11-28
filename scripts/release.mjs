@@ -15,11 +15,12 @@
 //   node scripts/release.mjs check-artifact <pkg>
 //
 // Node builtins only, so it runs from a bare checkout with nothing installed.
-// Requires git, gh, pnpm and npm on PATH.
+// Requires git, pnpm and npm on PATH, plus an authenticated gh for preflight
+// and release.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants as osConstants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -60,7 +61,12 @@ const warn = (msg) => console.log(`  ${yellow("!")} ${msg}`);
 const info = (msg) => console.log(`  ${dim("·")} ${msg}`);
 const step = (msg) => console.log(`\n${bold(msg)}`);
 
-class ReleaseError extends Error {}
+class ReleaseError extends Error {
+  constructor(msg, exitCode = 1) {
+    super(msg);
+    this.exitCode = exitCode;
+  }
+}
 const fail = (msg) => {
   throw new ReleaseError(msg);
 };
@@ -83,6 +89,16 @@ function run(cmd, args, { cwd = ROOT, quiet = false, allowFail = false } = {}) {
     stdio: quiet ? "pipe" : "inherit",
   });
   if (res.error) fail(`Could not run ${cmd}: ${res.error.message}`);
+  // spawnSync blocks the event loop, so a Ctrl-C while a child runs kills the
+  // child but never reaches our signal listeners. Throw with the conventional
+  // 128 + signal status so callers' finally blocks run and the exit status
+  // still reflects the signal (130 for SIGINT).
+  if (res.signal) {
+    throw new ReleaseError(
+      `${cmd} ${args.join(" ")} was killed by ${res.signal}`,
+      128 + (osConstants.signals[res.signal] ?? 0),
+    );
+  }
   if (!allowFail && res.status !== 0) {
     const detail = quiet ? `\n${res.stderr || res.stdout}`.trimEnd() : "";
     fail(`${cmd} ${args.join(" ")} exited ${res.status}${detail}`);
@@ -139,9 +155,11 @@ function withTempDir(fn) {
 }
 
 // Puts `path` back when fn returns, throws, or the process is interrupted.
-// A bare try/finally is not enough: Node's default SIGINT handler terminates
-// without unwinding, so Ctrl-C mid-publish would leave the version bump behind
-// in the working tree.
+// A Ctrl-C while a child process runs kills the child, and run() throws with
+// status 128 + signal, so the finally below restores the file. The listeners
+// cover a signal that arrives while no child is running: Node's default SIGINT
+// handler terminates without unwinding, which would leave the version bump
+// behind in the working tree.
 function withRestoredFile(path, fn) {
   const original = readFileSync(path, "utf8");
   let restored = false;
@@ -240,11 +258,11 @@ function distInfo(spec) {
 
 // ---------------------------------------------------------------- checks
 
-function checkTools() {
+function checkTools({ needGh = true } = {}) {
   step("Tooling");
   for (const [cmd, args] of [
     ["git", ["--version"]],
-    ["gh", ["--version"]],
+    ...(needGh ? [["gh", ["--version"]]] : []),
     ["pnpm", ["--version"]],
     ["npm", ["--version"]],
     ["tar", ["--version"]],
@@ -252,7 +270,10 @@ function checkTools() {
     const res = spawnSync(cmd, args, { encoding: "utf8" });
     if (res.error || res.status !== 0) fail(`${cmd} is not available on PATH.`);
   }
-  ok(`git, gh, pnpm ${capture("pnpm", ["--version"])}, npm ${capture("npm", ["--version"])}`);
+  ok(
+    `git, ${needGh ? "gh, " : ""}pnpm ${capture("pnpm", ["--version"])}, npm ${capture("npm", ["--version"])}`,
+  );
+  if (!needGh) return;
 
   const auth = run("gh", ["auth", "status"], { quiet: true, allowFail: true });
   if (auth.status !== 0) fail("gh is not authenticated. Run `gh auth login`.");
@@ -442,8 +463,8 @@ async function cmdList() {
   }
 }
 
-function preflight(pkg, { requireBranch = true, skipTests = false } = {}) {
-  checkTools();
+function preflight(pkg, { requireBranch = true, skipTests = false, needGh = true } = {}) {
+  checkTools({ needGh });
   checkRegistry();
   checkGitState({ requireBranch });
   if (skipTests) warn("--skip-tests given: build, typecheck and test not run");
@@ -571,9 +592,12 @@ async function waitForWorkflowRun(tag, { attempts = 20, delayMs = 3000 } = {}) {
         "--limit",
         "10",
         "--json",
-        "databaseId,displayTitle,headBranch,status",
+        "databaseId,headBranch,status",
       ]) ?? [];
-    const match = runs.find((r) => r.displayTitle?.includes(tag) || r.headBranch === tag);
+    // For release events headBranch is the tag. displayTitle is the release
+    // title, not the tag, and a substring match there would also let
+    // pi-v0.1.1 match pi-v0.1.10.
+    const match = runs.find((r) => r.headBranch === tag);
     if (match) return match.databaseId;
     if (i === 0) info("waiting for the workflow run to appear…");
     await sleep(delayMs);
@@ -596,7 +620,8 @@ async function cmdPublishLocal(prefix, version, flags) {
     ),
   );
 
-  const { versions } = preflight(pkg, flags);
+  // publish-local never calls gh, so a maintainer without `gh auth` can still hand-publish.
+  const { versions } = preflight(pkg, { ...flags, needGh: false });
   step("Publish preconditions");
   if (versions.includes(version)) fail(`${pkg.npm}@${version} is already on npm`);
   if (versions.length) {
@@ -801,7 +826,7 @@ try {
 } catch (error) {
   if (error instanceof ReleaseError) {
     console.error(`\n${red("✗")} ${error.message}\n`);
-    process.exit(1);
+    process.exit(error.exitCode);
   }
   throw error;
 }
