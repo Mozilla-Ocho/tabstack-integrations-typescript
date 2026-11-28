@@ -159,7 +159,8 @@ const result = await automateBrowserTaskTool.invoke({
 ## Optional inputs
 
 Pass these alongside the required inputs for finer control. They are sent only when provided, so
-omitting them keeps Tabstack's defaults.
+omitting them keeps Tabstack's defaults. The exception is `research_question.mode`, which is always
+sent and defaults to `"fast"`.
 
 - `extract_structured_data`, `extract_page_content`, `generate_structured_data`:
   - `effort`: `"min"` | `"standard"` | `"max"`. Use `"max"` for JS-heavy pages (full server-side
