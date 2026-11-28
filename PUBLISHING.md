@@ -82,6 +82,7 @@ publish and at what version:
 | `claude-vX.Y.Z`    | `@tabstack/claude-agent` at `X.Y.Z`  |
 | `openai-vX.Y.Z`    | `@tabstack/openai-agents` at `X.Y.Z` |
 | `llama-vX.Y.Z`     | `@tabstack/llamaindex` at `X.Y.Z`    |
+| `pi-vX.Y.Z`        | `@tabstack/pi-agent` at `X.Y.Z`      |
 | `vX.Y.Z`           | all adapters at `X.Y.Z`              |
 
 To cut a release:
