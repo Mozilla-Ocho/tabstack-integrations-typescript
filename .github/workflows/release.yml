@@ -92,7 +92,7 @@ jobs:
       # .npmrc with `_authToken=${NODE_AUTH_TOKEN}`, and an unset token there can
       # shadow the OIDC exchange. OIDC needs no token or .npmrc auth line.
       # (pnpm/pnpm#11513 presents this way but was resolved by updating
-      # pnpm/action-setup — keep that action current if OIDC starts 404ing.)
+      # pnpm/action-setup, so keep that action current if OIDC starts 404ing.)
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -122,10 +122,27 @@ jobs:
       - name: Check declarations
         run: pnpm check:dts
 
+      # The artifact assertion, run where it cannot be skipped. Packs each target
+      # exactly as publish would, reads the manifest back out of the tarball and
+      # asserts every path it advertises through main/module/types/exports is
+      # inside. Without this a build that silently emits no dist/ still
+      # publishes, which is exactly how @tabstack/pi-agent@0.1.0 shipped.
+      # `pnpm pack` does not run `prepublishOnly`, and the publish step below
+      # skips it too, so this checks exactly what the build step above produced
+      # and what gets published.
+      - name: Assert built artifacts
+        run: |
+          set -euo pipefail
+          for PKG in ${{ steps.tag.outputs.pkgs }}; do
+            node scripts/release.mjs check-artifact "$PKG"
+          done
+
       # pnpm publish rewrites `workspace:*` deps to real versions and does OIDC
       # trusted publishing natively. --access comes from each package's
       # publishConfig. --no-git-checks: the tree carries the in-place version
-      # bump and we're on a detached tag.
+      # bump and we're on a detached tag. --ignore-scripts: skips each package's
+      # `prepublishOnly` rebuild, so the dist/ the assertion above checked is the
+      # dist/ that ships, not a fresh unchecked build.
       #
       # Provenance is a flag rather than a publishConfig key because npm dropped
       # support for attestations from private source repositories in July 2023,
@@ -140,12 +157,12 @@ jobs:
 
           # Seeded with the always-on flags so the array is never empty: under
           # `set -u`, expanding an empty array aborts on bash < 4.4.
-          ARGS=(--no-git-checks --tag "${{ steps.tag.outputs.npm_tag }}")
+          ARGS=(--no-git-checks --ignore-scripts --tag "${{ steps.tag.outputs.npm_tag }}")
           if [[ "$REPO_PRIVATE" == "false" ]]; then
             ARGS+=(--provenance)
             echo "Public repository: publishing with provenance attestations."
           else
-            echo "::warning::Private source repository — publishing without provenance. Make the repo public to get attestations."
+            echo "::warning::Private source repository, publishing without provenance. Make the repo public to get attestations."
           fi
 
           for PKG in ${{ steps.tag.outputs.pkgs }}; do
